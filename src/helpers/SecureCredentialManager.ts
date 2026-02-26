@@ -15,7 +15,7 @@ import Logger from "./Logger";
 export interface SecureCredentials {
 	deviceCode: string | null;
 	pat: string | null;
-	accessToken: {
+	accessToken?: {
 		token: string | null;
 		expiresAt: number | null;
 	};
@@ -167,11 +167,7 @@ class SecureCredentialManager {
 			"[SecureCredentialManager] Starting migration from plain text to secure storage",
 		);
 
-		if (
-			!plainCredentials.deviceCode &&
-			!plainCredentials.pat &&
-			!plainCredentials.accessToken?.token
-		) {
+		if (!plainCredentials.deviceCode && !plainCredentials.pat) {
 			this.logger.log(
 				"[SecureCredentialManager] No credentials to migrate",
 			);
@@ -200,12 +196,7 @@ class SecureCredentialManager {
 
 	public async hasCredentials(app?: App): Promise<boolean> {
 		const credentials = await this.getCredentials(app);
-		return !!(
-			credentials &&
-			(credentials.deviceCode ||
-				credentials.pat ||
-				credentials.accessToken?.token)
-		);
+		return !!(credentials && (credentials.deviceCode || credentials.pat));
 	}
 
 	private encryptCredentials(data: string): string {

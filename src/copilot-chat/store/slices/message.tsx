@@ -1,7 +1,7 @@
 import { StateCreator } from "zustand";
 import { Notice } from "obsidian";
 import CopilotPlugin from "../../../main";
-import { SendMessageRequest, sendMessage } from "../../api/sendMessage";
+import { sendMessage } from "../../api/sendMessage";
 
 export interface MessageData {
 	id: string;
@@ -114,66 +114,38 @@ export const createMessageSlice: StateCreator<
 		}));
 
 		try {
-			const validToken = await get().checkAndRefreshToken(plugin);
+			const pat = await get().checkAndRefreshToken(plugin);
 
-			console.log("Valid token:", validToken);
-
-			if (!validToken) {
+			if (!pat) {
 				throw new Error("Failed to get a valid access token");
 			}
 
-			const activeConversation = get().conversations.find(
-				(conv: any) => conv.id === activeConversationId,
-			);
-
-			const messageHistory = activeConversation
-				? activeConversation.messages.map((msg: MessageData) => ({
-						content: msg.content,
-						role: msg.role,
-					}))
-				: get().messages.map((msg: MessageData) => ({
-						content: msg.content,
-						role: msg.role,
-					}));
-
-			const systemPrompt = plugin?.settings.systemPrompt;
-			const messages = systemPrompt
-				? [{ content: systemPrompt, role: "system" }, ...messageHistory]
-				: messageHistory;
-
-			if (notes.length > 0 && messages.length > 0) {
-				const lastUserMessageIndex = messages.length - 1;
-
-				const lastUserMessage = messages[lastUserMessageIndex];
+			// Build the prompt, appending any linked note content
+			let prompt = apiMessage;
+			if (notes.length > 0) {
 				const linkedNotesText = notes
 					.map(
 						(note) =>
 							`\n\nReferenced content from [[${note.filename}]]:\n${note.content}`,
 					)
 					.join("\n\n");
-
-				messages[lastUserMessageIndex] = {
-					...lastUserMessage,
-					content: `${lastUserMessage.content}${linkedNotesText}`,
-				};
+				prompt = `${apiMessage}${linkedNotesText}`;
 			}
 
-			const requestData: SendMessageRequest = {
-				intent: false,
-				model: get().selectedModel.value,
-				temperature: 0,
-				top_p: 1,
-				n: 1,
-				stream: false,
-				messages: messages,
-			};
+			const systemPrompt = plugin?.settings.systemPrompt;
 
-			const response = await sendMessage(requestData, validToken);
+			const response = await sendMessage(
+				pat,
+				activeConversationId,
+				prompt,
+				get().selectedModel.value,
+				systemPrompt,
+			);
 
-			if (response && response.choices && response.choices.length > 0) {
+			if (response.content) {
 				const assistantMessage: MessageData = {
 					id: response.id || Date.now().toString() + "-assistant",
-					content: response.choices[0].message.content,
+					content: response.content,
 					role: "assistant",
 					timestamp: Date.now(),
 				};
@@ -230,10 +202,6 @@ export const createMessageSlice: StateCreator<
 				plugin.settings.chatSettings = {
 					deviceCode: null,
 					pat: null,
-					accessToken: {
-						token: null,
-						expiresAt: null,
-					},
 					selectedModel: model,
 				};
 			} else {

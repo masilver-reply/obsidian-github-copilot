@@ -15,6 +15,7 @@ import Cacher from "./copilot/Cacher";
 import ChatView from "./copilot-chat/views/ChatView";
 import { CHAT_VIEW_TYPE } from "./copilot-chat/types/constants";
 import github from "./config/github";
+import SDKService from "./copilot-chat/api/SDKService";
 
 export default class CopilotPlugin extends Plugin {
 	settingsTab: CopilotPluginSettingTab;
@@ -128,6 +129,7 @@ export default class CopilotPlugin extends Plugin {
 
 	onunload() {
 		this.copilotAgent?.stopAgent();
+		SDKService.getInstance().stop().catch(() => {});
 		this.statusBar = null;
 		this.deactivateView();
 	}

@@ -1,117 +1,44 @@
-import { requestUrl, RequestUrlResponse } from "obsidian";
+import SDKService from "./SDKService";
 import Logger from "../../helpers/Logger";
 
-export interface SendMessageRequest {
-	intent: boolean;
-	model: string;
-	temperature: number;
-	top_p: number;
-	n: number;
-	stream: boolean;
-	messages: {
-		content: string;
-		role: "user" | "assistant" | "system";
-	}[];
-}
-
 export interface SendMessageResponse {
-	choices: {
-		content_filter_results: {
-			hate: {
-				filtered: boolean;
-				severity: string;
-			};
-			self_harm: {
-				filtered: boolean;
-				severity: string;
-			};
-			sexual: {
-				filtered: boolean;
-				severity: string;
-			};
-			violence: {
-				filtered: boolean;
-				severity: string;
-			};
-		};
-		finish_reason: string;
-		index: number;
-		message: {
-			content: string;
-			role: string;
-		};
-	}[];
-	created: number;
+	content: string;
 	id: string;
-	model: string;
-	prompt_filter_results: {
-		content_filter_results: {
-			hate: {
-				filtered: boolean;
-				severity: string;
-			};
-			self_harm: {
-				filtered: boolean;
-				severity: string;
-			};
-			sexual: {
-				filtered: boolean;
-				severity: string;
-			};
-			violence: {
-				filtered: boolean;
-				severity: string;
-			};
-		};
-		prompt_index: number;
-	}[];
-	system_fingerprint: string;
-	usage: {
-		completion_tokens: number;
-		completion_tokens_details: {
-			accepted_prediction_tokens: number;
-			audio_tokens: number;
-			reasoning_tokens: number;
-			rejected_prediction_tokens: number;
-		};
-		prompt_tokens: number;
-		prompt_tokens_details: {
-			audio_tokens: number;
-			cached_tokens: number;
-		};
-		total_tokens: number;
-	};
 }
 
 /**
- * Send a message to the GitHub Copilot API
- * @param data The message data to send
- * @param accessToken The access token for authentication
+ * Send a message to GitHub Copilot via the GitHub Copilot SDK.
+ * @param pat The GitHub Personal Access Token for authentication
+ * @param conversationId The ID of the conversation (maps to an SDK session)
+ * @param prompt The user prompt to send
+ * @param model The model to use for the response
+ * @param systemPrompt Optional system prompt configured for the session
  * @returns Promise with the response data
+ * @throws Error if the SDK client or session fails
  */
 export const sendMessage = async (
-	data: SendMessageRequest,
-	accessToken: string,
+	pat: string,
+	conversationId: string,
+	prompt: string,
+	model: string,
+	systemPrompt?: string,
 ): Promise<SendMessageResponse> => {
-	try {
-		const response: RequestUrlResponse = await requestUrl({
-			url: "https://api.githubcopilot.com/chat/completions",
-			method: "POST",
-			headers: {
-				Accept: "*/*",
-				"editor-version": "vscode/1.80.1",
-				Authorization: `Bearer ${accessToken}`,
-			},
-			body: JSON.stringify(data),
-		});
+	const result = await SDKService.getInstance().sendMessage(
+		pat,
+		conversationId,
+		prompt,
+		model,
+		systemPrompt,
+	);
 
-		if (response.status !== 200) {
-			throw new Error(`Failed to fetch PAT: ${response.status}`);
-		}
-
-		return await response.json;
-	} catch (error) {
-		Logger.getInstance().error(`Error sending message: ${error}`);
-		throw new Error("Failed to send message");
+	if (!result) {
+		const error = new Error(
+			"Failed to send message: Copilot SDK returned no response. " +
+				"Ensure the Copilot CLI is installed and available in your PATH.",
+		);
+		Logger.getInstance().error(error.message);
+		throw error;
 	}
+
+	return result;
 };

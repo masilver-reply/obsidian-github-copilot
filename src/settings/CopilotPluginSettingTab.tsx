@@ -28,12 +28,7 @@ export type Hotkeys = {
 
 export type CopilotChatSettings = {
 	deviceCode: string | null;
-	pat: string | null; // Personal Access Token to create the access token
-	// Access token to authenticate the user
-	accessToken: {
-		token: string | null;
-		expiresAt: number | null;
-	};
+	pat: string | null; // Personal Access Token to authenticate with GitHub
 	selectedModel?: {
 		label: string;
 		value: string;
@@ -85,10 +80,6 @@ export const DEFAULT_SETTINGS: CopilotPluginSettings = {
 	chatSettings: {
 		deviceCode: null,
 		pat: null,
-		accessToken: {
-			token: null,
-			expiresAt: null,
-		},
 		selectedModel: defaultModels[4],
 	},
 	systemPrompt:
